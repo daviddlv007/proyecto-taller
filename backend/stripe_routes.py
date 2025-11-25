@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from database import get_db, Payment, App, User
+from database import get_db, Payment, App, User, Notificacion
 import os
 from pydantic import BaseModel
 from auth import verify_token
+from datetime import datetime
 
 # Importar stripe después de configurar la API key
 import stripe
@@ -130,6 +131,18 @@ def verify_session(session_id: str, db: Session = Depends(get_db)):
                 credenciales=credenciales
             )
             db.add(payment)
+            db.commit()
+            
+            # Crear notificación de compra exitosa
+            notificacion = Notificacion(
+                usuario_id=user_id,
+                titulo="Compra exitosa",
+                mensaje=f"Has comprado {app.nombre} exitosamente. Credenciales disponibles en tus compras.",
+                tipo="compra_exitosa",
+                leido=0,
+                fecha=datetime.utcnow()
+            )
+            db.add(notificacion)
             db.commit()
             
             return {

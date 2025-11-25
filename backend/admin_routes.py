@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from database import get_db, User, App, Payment, Review, Rol, Categoria, Base, engine
+from database import get_db, User, App, Payment, Review, Rol, Categoria, Base, engine, LogSesion, Favorito, MensajePublico, Notificacion
 from auth import get_password_hash
 from datetime import datetime, timedelta
 import random
@@ -205,7 +205,7 @@ def seed_database(db: Session = Depends(get_db)):
             nombre="CalculadoraPro",
             descripcion="Calculadora profesional con funciones avanzadas. Modo DEMO gratuito (suma/resta) y modo PRO ($9.99) con multiplicación/división. Autenticación automática post-compra.",
             categoria_id=categorias_cache["Productividad"].id,
-            url_aplicacion="http://localhost:5173/demo-calc/",
+            url_aplicacion="https://software2dlv.duckdns.org/demo-calc/",
             url_video="https://www.w3schools.com/html/mov_bbb.mp4",
             propietario_id=calculadora_vendor.id,
             precio=9.99,
@@ -369,6 +369,103 @@ def seed_database(db: Session = Depends(get_db)):
         total_purchases = db.query(Payment).count()
         total_reviews = db.query(Review).count()
         
+        # ==========================================
+        # NUEVAS TABLAS: Favoritos, Notificaciones, Logs, Mensajes
+        # ==========================================
+        
+        print("\n📋 Generando datos para nuevas funcionalidades...")
+        
+        # 1. FAVORITOS - Usuarios marcan apps como favoritas
+        favoritos_count = 0
+        for buyer in buyers[:10]:  # Primeros 10 compradores tienen favoritos
+            num_favs = random.randint(2, 8)
+            fav_apps = random.sample(apps, min(num_favs, len(apps)))
+            for app in fav_apps:
+                try:
+                    favorito = Favorito(
+                        usuario_id=buyer.id,
+                        aplicacion_id=app.id,
+                        fecha=datetime.now() - timedelta(days=random.randint(1, 60))
+                    )
+                    db.add(favorito)
+                    favoritos_count += 1
+                except:
+                    pass  # Ignorar duplicados
+        db.commit()
+        print(f"✅ {favoritos_count} favoritos creados")
+        
+        # 2. LOGS DE SESIÓN - Registros de autenticación
+        logs_count = 0
+        acciones = ["login", "logout"]
+        for usuario in vendors + buyers:
+            num_logs = random.randint(3, 15)
+            for _ in range(num_logs):
+                log = LogSesion(
+                    usuario_id=usuario.id,
+                    accion=random.choice(acciones),
+                    fecha=datetime.now() - timedelta(days=random.randint(1, 90))
+                )
+                db.add(log)
+                logs_count += 1
+        db.commit()
+        print(f"✅ {logs_count} logs de sesión creados")
+        
+        # 3. NOTIFICACIONES - Alertas para usuarios
+        notif_count = 0
+        tipos_notif = ["compra_exitosa", "nueva_app", "actualizacion", "mensaje_sistema"]
+        for usuario in buyers[:15]:  # Primeros 15 compradores tienen notificaciones
+            num_notifs = random.randint(2, 8)
+            for _ in range(num_notifs):
+                tipo = random.choice(tipos_notif)
+                if tipo == "compra_exitosa":
+                    titulo = "Compra exitosa"
+                    mensaje = f"Tu compra de {random.choice(apps).nombre} fue exitosa"
+                elif tipo == "nueva_app":
+                    titulo = "Nueva aplicación"
+                    mensaje = f"Nueva app disponible: {random.choice(apps).nombre}"
+                elif tipo == "actualizacion":
+                    titulo = "Actualización disponible"
+                    mensaje = f"{random.choice(apps).nombre} ha sido actualizada"
+                else:
+                    titulo = "Mensaje del sistema"
+                    mensaje = "Bienvenido al marketplace AppSwap"
+                
+                notif = Notificacion(
+                    usuario_id=usuario.id,
+                    tipo=tipo,
+                    titulo=titulo,
+                    mensaje=mensaje,
+                    leido=1 if random.random() < 0.5 else 0,
+                    fecha=datetime.now() - timedelta(days=random.randint(1, 30))
+                )
+                db.add(notif)
+                notif_count += 1
+        db.commit()
+        print(f"✅ {notif_count} notificaciones creadas")
+        
+        # 4. MENSAJES PÚBLICOS - Contactos desde la página pública
+        mensajes_count = 0
+        asuntos = [
+            "Consulta sobre integración",
+            "Solicitud de información",
+            "Soporte técnico",
+            "Propuesta de colaboración",
+            "Reporte de error",
+            "Sugerencia de mejora"
+        ]
+        for i in range(15):
+            mensaje = MensajePublico(
+                nombre=f"Visitante {i+1}",
+                correo=f"visitante{i+1}@example.com",
+                asunto=random.choice(asuntos),
+                mensaje=f"Este es un mensaje de prueba desde el formulario de contacto público. Consulta número {i+1}.",
+                fecha=datetime.now() - timedelta(days=random.randint(1, 45))
+            )
+            db.add(mensaje)
+            mensajes_count += 1
+        db.commit()
+        print(f"✅ {mensajes_count} mensajes públicos creados")
+        
         return {
             "message": "✅ Base de datos poblada exitosamente con datos coherentes para demostración",
             "users": len(vendors) + len(buyers),
@@ -377,6 +474,10 @@ def seed_database(db: Session = Depends(get_db)):
             "apps": len(apps),
             "purchases": total_purchases,
             "reviews": total_reviews,
+            "favoritos": favoritos_count,
+            "logs_sesiones": logs_count,
+            "notificaciones": notif_count,
+            "mensajes_publicos": mensajes_count,
             "demo_users": {
                 "developer": "dev@test.com (password: password)",
                 "buyer": "comprador@test.com (password: password)",
@@ -396,6 +497,10 @@ def clear_database(db: Session = Depends(get_db)):
     """
     try:
         # Eliminar en orden inverso por dependencias
+        db.query(Notificacion).delete()
+        db.query(MensajePublico).delete()
+        db.query(Favorito).delete()
+        db.query(LogSesion).delete()
         db.query(Review).delete()
         db.query(Payment).delete()
         db.query(App).delete()
@@ -430,6 +535,11 @@ def reset_all(db: Session = Depends(get_db)):
         print("=" * 60)
         print("🧹 PASO 1/4: LIMPIANDO BASE DE DATOS")
         print("=" * 60)
+        # Limpiar en orden correcto (de más dependiente a menos dependiente)
+        db.query(Notificacion).delete()
+        db.query(MensajePublico).delete()
+        db.query(Favorito).delete()
+        db.query(LogSesion).delete()
         db.query(Review).delete()
         db.query(Payment).delete()
         db.query(App).delete()
@@ -492,7 +602,11 @@ def reset_all(db: Session = Depends(get_db)):
                     "users": seed_result['users'],
                     "apps": seed_result['apps'],
                     "purchases": seed_result['purchases'],
-                    "reviews": seed_result['reviews']
+                    "reviews": seed_result['reviews'],
+                    "favoritos": seed_result.get('favoritos', 0),
+                    "logs_sesiones": seed_result.get('logs_sesiones', 0),
+                    "notificaciones": seed_result.get('notificaciones', 0),
+                    "mensajes_publicos": seed_result.get('mensajes_publicos', 0)
                 },
                 "3_ml_trained": {
                     "recommender": True,

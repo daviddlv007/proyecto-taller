@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import List
-from database import get_db, User, App, Payment, Review, Rol, Categoria
+from database import get_db, User, App, Payment, Review, Rol, Categoria, Notificacion
 from schemas import (
     UserRegisterDTO, UserLoginDTO, UserResponse,
     AppCreateDTO, AppUpdateDTO, AppResponse,
@@ -330,3 +330,66 @@ def get_desarrollador_sales(current_user: User = Depends(get_current_user), db: 
         "total_revenue": total_revenue,
         "sales": sales_list
     }
+
+# ==========================================
+# ENDPOINTS DE NOTIFICACIONES (DESARROLLADOR)
+# ==========================================
+
+@router.get("/notificaciones")
+def get_notificaciones_desarrollador(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Obtener notificaciones del desarrollador"""
+    notificaciones = db.query(Notificacion).filter(
+        Notificacion.usuario_id == current_user.id
+    ).order_by(Notificacion.fecha.desc()).all()
+    
+    return {
+        "notificaciones": [
+            {
+                "id": notif.id,
+                "titulo": notif.titulo,
+                "mensaje": notif.mensaje,
+                "tipo": notif.tipo,
+                "leido": bool(notif.leido),
+                "fecha": notif.fecha.strftime("%Y-%m-%d %H:%M:%S") if notif.fecha else ""
+            }
+            for notif in notificaciones
+        ]
+    }
+
+@router.put("/notificaciones/{notif_id}/leer")
+def marcar_notificacion_leida_desarrollador(notif_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Marcar una notificación como leída"""
+    notificacion = db.query(Notificacion).filter(
+        Notificacion.id == notif_id,
+        Notificacion.usuario_id == current_user.id
+    ).first()
+    
+    if not notificacion:
+        raise HTTPException(status_code=404, detail="Notificación no encontrada")
+    
+    notificacion.leido = 1
+    db.commit()
+    
+    return {"message": "Notificación marcada como leída"}
+
+@router.put("/notificaciones/leer-todas")
+def marcar_todas_leidas_desarrollador(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Marcar todas las notificaciones como leídas"""
+    db.query(Notificacion).filter(
+        Notificacion.usuario_id == current_user.id,
+        Notificacion.leido == 0
+    ).update({"leido": 1})
+    
+    db.commit()
+    
+    return {"message": "Todas las notificaciones marcadas como leídas"}
+
+@router.get("/notificaciones/no-leidas/count")
+def count_notificaciones_no_leidas_desarrollador(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Contar notificaciones no leídas"""
+    count = db.query(Notificacion).filter(
+        Notificacion.usuario_id == current_user.id,
+        Notificacion.leido == 0
+    ).count()
+    
+    return {"count": count}

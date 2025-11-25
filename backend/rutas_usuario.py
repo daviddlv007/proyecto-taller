@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
-from database import get_db, User, App, Payment, Review, Rol, Categoria
+from database import get_db, User, App, Payment, Review, Rol, Categoria, Favorito, Notificacion
 from schemas import (
     UserRegisterDTO, UserLoginDTO, UserResponse,
     AppResponse, AppsListResponse,
@@ -12,7 +12,7 @@ from schemas import (
 )
 from auth import get_password_hash, verify_password, create_access_token, verify_token
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from datetime import timedelta
+from datetime import timedelta, datetime
 
 router = APIRouter(prefix="/usuario", tags=["usuario"])
 security = HTTPBearer()
@@ -291,3 +291,158 @@ def get_usuario_purchases(current_user: User = Depends(get_current_user), db: Se
         )
     
     return PurchasesListResponse(compras=purchases)
+
+# ==========================================
+# ENDPOINTS DE FAVORITOS
+# ==========================================
+
+@router.post("/favoritos/{app_id}")
+def add_favorito(app_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Agregar una aplicación a favoritos"""
+    # Verificar que la app existe
+    app = db.query(App).filter(App.id == app_id).first()
+    if not app:
+        raise HTTPException(status_code=404, detail="Aplicación no encontrada")
+    
+    # Verificar si ya existe en favoritos
+    existing_favorito = db.query(Favorito).filter(
+        Favorito.usuario_id == current_user.id,
+        Favorito.aplicacion_id == app_id
+    ).first()
+    
+    if existing_favorito:
+        raise HTTPException(status_code=400, detail="La aplicación ya está en favoritos")
+    
+    # Crear favorito
+    favorito = Favorito(
+        usuario_id=current_user.id,
+        aplicacion_id=app_id,
+        fecha=datetime.utcnow()
+    )
+    db.add(favorito)
+    db.commit()
+    
+    return {"message": "Aplicación agregada a favoritos", "favorito_id": favorito.id}
+
+@router.delete("/favoritos/{app_id}")
+def remove_favorito(app_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Eliminar una aplicación de favoritos"""
+    favorito = db.query(Favorito).filter(
+        Favorito.usuario_id == current_user.id,
+        Favorito.aplicacion_id == app_id
+    ).first()
+    
+    if not favorito:
+        raise HTTPException(status_code=404, detail="Favorito no encontrado")
+    
+    db.delete(favorito)
+    db.commit()
+    
+    return {"message": "Aplicación eliminada de favoritos"}
+
+@router.get("/favoritos", response_model=AppsListResponse)
+def get_favoritos(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Listar aplicaciones favoritas del usuario"""
+    favoritos = db.query(Favorito, App).join(App, Favorito.aplicacion_id == App.id).filter(
+        Favorito.usuario_id == current_user.id
+    ).all()
+    
+    apps = []
+    for favorito, app in favoritos:
+        # Contar reviews
+        num_reviews = db.query(Review).filter(Review.aplicacion_id == app.id).count()
+        reviews_sum = db.query(Review).filter(Review.aplicacion_id == app.id).all()
+        avg_rating = sum(r.calificacion for r in reviews_sum) / len(reviews_sum) if reviews_sum else 0
+        
+        apps.append(
+            AppResponse(
+                id=app.id,
+                nombre=app.nombre,
+                descripcion=app.descripcion,
+                categoria=app.categoria_obj.nombre if app.categoria_obj else "",
+                url_aplicacion=app.url_aplicacion,
+                propietario_id=app.propietario_id,
+                propietario_nombre=app.propietario.nombre if app.propietario else "",
+                imagen_portada=app.imagen_portada,
+                precio=app.precio,
+                url_video=app.url_video,
+                plantilla_credenciales=app.plantilla_credenciales,
+                num_resenas=num_reviews,
+                calificacion_promedio=round(avg_rating, 2)
+            )
+        )
+    
+    return AppsListResponse(aplicaciones=apps)
+
+@router.get("/favoritos/check/{app_id}")
+def check_favorito(app_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Verificar si una aplicación está en favoritos"""
+    favorito = db.query(Favorito).filter(
+        Favorito.usuario_id == current_user.id,
+        Favorito.aplicacion_id == app_id
+    ).first()
+    
+    return {"is_favorito": favorito is not None}
+
+# ==========================================
+# ENDPOINTS DE NOTIFICACIONES
+# ==========================================
+
+@router.get("/notificaciones")
+def get_notificaciones(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Obtener notificaciones del usuario"""
+    notificaciones = db.query(Notificacion).filter(
+        Notificacion.usuario_id == current_user.id
+    ).order_by(Notificacion.fecha.desc()).all()
+    
+    return {
+        "notificaciones": [
+            {
+                "id": notif.id,
+                "titulo": notif.titulo,
+                "mensaje": notif.mensaje,
+                "tipo": notif.tipo,
+                "leido": bool(notif.leido),
+                "fecha": notif.fecha.strftime("%Y-%m-%d %H:%M:%S") if notif.fecha else ""
+            }
+            for notif in notificaciones
+        ]
+    }
+
+@router.put("/notificaciones/{notif_id}/leer")
+def marcar_notificacion_leida(notif_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Marcar una notificación como leída"""
+    notificacion = db.query(Notificacion).filter(
+        Notificacion.id == notif_id,
+        Notificacion.usuario_id == current_user.id
+    ).first()
+    
+    if not notificacion:
+        raise HTTPException(status_code=404, detail="Notificación no encontrada")
+    
+    notificacion.leido = 1
+    db.commit()
+    
+    return {"message": "Notificación marcada como leída"}
+
+@router.put("/notificaciones/leer-todas")
+def marcar_todas_leidas(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Marcar todas las notificaciones como leídas"""
+    db.query(Notificacion).filter(
+        Notificacion.usuario_id == current_user.id,
+        Notificacion.leido == 0
+    ).update({"leido": 1})
+    
+    db.commit()
+    
+    return {"message": "Todas las notificaciones marcadas como leídas"}
+
+@router.get("/notificaciones/no-leidas/count")
+def count_notificaciones_no_leidas(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Contar notificaciones no leídas"""
+    count = db.query(Notificacion).filter(
+        Notificacion.usuario_id == current_user.id,
+        Notificacion.leido == 0
+    ).count()
+    
+    return {"count": count}

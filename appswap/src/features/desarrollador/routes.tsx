@@ -1,10 +1,10 @@
 import React from 'react';
 import LayoutDesarrollador from '../../components/LayoutDesarrollador';
-import Dashboard from './Dashboard';
-import { AppsList } from './apps/AppsList';
-import { AppForm } from './apps/AppForm';
-import Sales from './Sales';
-import Guide from './Guide';
+import Dashboard from '../ventas/DashboardDesarrollador';
+import { AppsList } from '../aplicaciones/apps/AppsList';
+import { AppForm } from '../aplicaciones/apps/AppForm';
+import Sales from '../ventas/Sales';
+import Guide from '../soporte/GuideDesarrollador';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import AppsIcon from '@mui/icons-material/Apps';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';

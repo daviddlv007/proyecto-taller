@@ -1,7 +1,7 @@
 import React from 'react';
 import { useRoutes, Navigate } from 'react-router-dom';
-import { publicRoutes } from './features/public/routes';
-import { authRoutes } from './features/auth/routes';
+import { publicRoutes } from './features/soporte/routes';
+import { authRoutes } from './features/usuarios/auth/routes';
 import { desarrolladorRoutes } from './features/desarrollador/routes';
 import { usuarioRoutes } from './features/usuario/routes';
 import DemoCalc from './pages/DemoCalc';

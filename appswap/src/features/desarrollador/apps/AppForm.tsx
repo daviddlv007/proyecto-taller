@@ -5,28 +5,28 @@ import { useNavigate, useParams } from 'react-router-dom';
 import type { App } from '../../../types/types';
 
 interface AppFormState {
-  name: string;
-  description: string;
-  category: string;
-  app_url: string;
-  cover_image?: string;
-  price: number;
-  demo_url?: string;
-  credentials_template?: string;
+  nombre: string;
+  descripcion: string;
+  categoria: string;
+  url_aplicacion: string;
+  imagen_portada?: string;
+  precio: number;
+  url_video?: string;
+  plantilla_credenciales?: string;
 }
 
 export const AppForm = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const [form, setForm] = useState<AppFormState>({
-    name: '',
-    description: '',
-    category: '',
-    app_url: '',
-    cover_image: '',
-    price: 0,
-    demo_url: '',
-    credentials_template: '',
+    nombre: '',
+    descripcion: '',
+    categoria: '',
+    url_aplicacion: '',
+    imagen_portada: '',
+    precio: 0,
+    url_video: '',
+    plantilla_credenciales: '',
   });
   const [loading, setLoading] = useState(false);
 
@@ -39,14 +39,14 @@ export const AppForm = () => {
           const app = apps.find((a) => a.id === Number(id));
           if (app) {
             setForm({
-              name: app.nombre,
-              description: app.descripcion,
-              category: app.categoria,
-              app_url: app.url_aplicacion,
-              cover_image: app.imagen_portada ?? '',
-              price: app.precio ?? 0,
-              demo_url: app.url_video ?? '',
-              credentials_template: '',
+              nombre: app.nombre,
+              descripcion: app.descripcion,
+              categoria: app.categoria,
+              url_aplicacion: app.url_aplicacion,
+              imagen_portada: app.imagen_portada ?? '',
+              precio: app.precio ?? 0,
+              url_video: app.url_video ?? '',
+              plantilla_credenciales: '',
             });
           } else {
             alert('App no encontrada');
@@ -86,8 +86,8 @@ export const AppForm = () => {
       <TextField
         fullWidth
         label="Nombre"
-        name="name"
-        value={form.name}
+        name="nombre"
+        value={form.nombre}
         onChange={handleChange}
         margin="normal"
       />
@@ -95,8 +95,8 @@ export const AppForm = () => {
       <TextField
         fullWidth
         label="Descripción"
-        name="description"
-        value={form.description}
+        name="descripcion"
+        value={form.descripcion}
         onChange={handleChange}
         margin="normal"
       />
@@ -104,8 +104,8 @@ export const AppForm = () => {
       <TextField
         fullWidth
         label="Categoría"
-        name="category"
-        value={form.category}
+        name="categoria"
+        value={form.categoria}
         onChange={handleChange}
         margin="normal"
       />
@@ -113,8 +113,8 @@ export const AppForm = () => {
       <TextField
         fullWidth
         label="URL de la app"
-        name="app_url"
-        value={form.app_url}
+        name="url_aplicacion"
+        value={form.url_aplicacion}
         onChange={handleChange}
         margin="normal"
       />
@@ -122,8 +122,8 @@ export const AppForm = () => {
       <TextField
         fullWidth
         label="URL de la imagen de portada"
-        name="cover_image"
-        value={form.cover_image}
+        name="imagen_portada"
+        value={form.imagen_portada}
         onChange={handleChange}
         margin="normal"
         helperText="Opcional: una imagen para mostrar en la lista de apps"
@@ -132,9 +132,9 @@ export const AppForm = () => {
       <TextField
         fullWidth
         label="Precio (USD)"
-        name="price"
+        name="precio"
         type="number"
-        value={form.price}
+        value={form.precio}
         onChange={handleChange}
         margin="normal"
         helperText="Ingresa 0 para apps gratuitas"
@@ -143,19 +143,19 @@ export const AppForm = () => {
 
       <TextField
         fullWidth
-        label="URL de Demo (opcional)"
-        name="demo_url"
-        value={form.demo_url}
+        label="URL de Video (opcional)"
+        name="url_video"
+        value={form.url_video}
         onChange={handleChange}
         margin="normal"
-        helperText="Opcional: URL de una versión demo de tu app"
+        helperText="Opcional: URL de un video demo de tu app"
       />
 
       <TextField
         fullWidth
-        label="Credentials Template (opcional)"
-        name="credentials_template"
-        value={form.credentials_template}
+        label="Plantilla de Credenciales (opcional)"
+        name="plantilla_credenciales"
+        value={form.plantilla_credenciales}
         onChange={handleChange}
         margin="normal"
         multiline

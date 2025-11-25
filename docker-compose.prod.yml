@@ -1,0 +1,101 @@
+# ==========================================
+# APPSWAP - DOCKER COMPOSE PRODUCCIÓN
+# ==========================================
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: appswap-postgres-prod
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+    networks:
+      - appswap-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI Backend (Production)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: appswap-backend-prod
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - SECRET_KEY=${SECRET_KEY}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - APP_SUCCESS_URL=${APP_SUCCESS_URL}
+      - APP_CANCEL_URL=${APP_CANCEL_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - backend_models_prod:/app/ml_models/models
+    networks:
+      - appswap-network
+    expose:
+      - "8000"
+
+  # React Frontend (Production with Nginx)
+  frontend:
+    build:
+      context: ./appswap
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_URL=${VITE_API_URL}
+    container_name: appswap-frontend-prod
+    restart: unless-stopped
+    networks:
+      - appswap-network
+    expose:
+      - "80"
+
+  # Caddy Reverse Proxy with Auto HTTPS
+  caddy:
+    image: caddy:2-alpine
+    container_name: appswap-caddy-prod
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - DOMAIN=${DOMAIN}
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - appswap-network
+    depends_on:
+      - frontend
+      - backend
+
+volumes:
+  postgres_data_prod:
+    driver: local
+  backend_models_prod:
+    driver: local
+  caddy_data:
+    driver: local
+  caddy_config:
+    driver: local
+
+networks:
+  appswap-network:
+    driver: bridge

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { API_BASE_URL } from '../../config/api';
 import {
@@ -21,15 +21,62 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import InfoIcon from '@mui/icons-material/Info';
 import CloseIcon from '@mui/icons-material/Close';
+import FavoriteIcon from '@mui/icons-material/Favorite';
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import type { App } from '../../types/types';
 
 interface BuyerAppCardProps {
   app: App;
+  onFavoritoChange?: () => void;
 }
 
-export const BuyerAppCard = ({ app }: BuyerAppCardProps) => {
+export const BuyerAppCard = ({ app, onFavoritoChange }: BuyerAppCardProps) => {
   const [openDetails, setOpenDetails] = useState(false);
   const [openPreview, setOpenPreview] = useState(false);
+
+  // Query para verificar si es favorito
+  const { data: isFavorito, refetch: refetchFavorito } = useQuery({
+    queryKey: ['checkFavorito', app.id],
+    queryFn: async () => {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_BASE_URL}/usuario/favoritos/check/${app.id}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (!response.ok) return false;
+      const data = await response.json();
+      return data.is_favorito;
+    },
+  });
+
+  // Mutación para agregar/quitar favorito
+  const favoritoMutation = useMutation({
+    mutationFn: async (isFav: boolean) => {
+      const token = localStorage.getItem('token');
+      const method = isFav ? 'DELETE' : 'POST';
+      const response = await fetch(`${API_BASE_URL}/usuario/favoritos/${app.id}`, {
+        method,
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (!response.ok) throw new Error('Error al actualizar favorito');
+      return response.json();
+    },
+    onSuccess: () => {
+      refetchFavorito();
+      if (onFavoritoChange) onFavoritoChange();
+      toast.success(isFavorito ? 'Eliminado de favoritos' : 'Agregado a favoritos');
+    },
+    onError: () => {
+      toast.error('Error al actualizar favoritos');
+    },
+  });
+
+  const handleToggleFavorito = () => {
+    favoritoMutation.mutate(isFavorito || false);
+  };
 
   const handleExecuteApp = () => {
     setOpenPreview(true);
@@ -113,6 +160,16 @@ export const BuyerAppCard = ({ app }: BuyerAppCardProps) => {
 
         <CardActions sx={{ justifyContent: 'space-between', px: 2, py: 1 }}>
           <Box display="flex" gap={0.5}>
+            <Tooltip title={isFavorito ? "Quitar de favoritos" : "Agregar a favoritos"}>
+              <IconButton 
+                size="small" 
+                color="error" 
+                onClick={handleToggleFavorito}
+                disabled={favoritoMutation.isPending}
+              >
+                {isFavorito ? <FavoriteIcon /> : <FavoriteBorderIcon />}
+              </IconButton>
+            </Tooltip>
             <Tooltip title="Ver detalles">
               <IconButton size="small" color="primary" onClick={() => setOpenDetails(true)}>
                 <InfoIcon />

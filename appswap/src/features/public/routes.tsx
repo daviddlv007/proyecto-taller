@@ -1,10 +1,10 @@
 import type { RouteObject } from 'react-router-dom';
 import LayoutPublic from '../../components/LayoutPublic';
-import LandingHome from './LandingHome';
-import ForBuyers from './ForBuyers';
-import ForVendors from './ForVendors';
-import Contact from './Contact';
-import BuyerGuide from './BuyerGuide';
+import LandingHome from '../soporte/LandingHome';
+import ForBuyers from '../soporte/ForBuyers';
+import ForVendors from '../soporte/ForVendors';
+import Contact from '../soporte/Contact';
+import BuyerGuide from '../soporte/BuyerGuide';
 
 export const publicRoutes: RouteObject[] = [
   {

@@ -6,7 +6,8 @@ Preparado para escalar a datasets grandes para ML en el futuro.
 import json
 import random
 from datetime import datetime, timedelta
-from database import SessionLocal, User, App, Payment, Review, Rol, Categoria, Base, engine
+from database import (SessionLocal, User, App, Payment, Review, Rol, Categoria, 
+                      LogSesion, Favorito, MensajePublico, Notificacion, Base, engine)
 from passlib.context import CryptContext
 
 # Configuración de hashing de contraseñas
@@ -97,6 +98,10 @@ def clean_database(db):
     db.query(Payment).delete()
     db.query(App).delete()
     db.query(User).delete()
+    db.query(LogSesion).delete()
+    db.query(Favorito).delete()
+    db.query(MensajePublico).delete()
+    db.query(Notificacion).delete()
     db.commit()
     print("✅ Base de datos limpiada")
 
@@ -286,6 +291,158 @@ def create_purchases_and_reviews(db, buyers, apps, config):
     print(f"✅ Creadas {len(payments)} compras y {len(reviews)} reseñas")
     return payments, reviews
 
+def create_favoritos(db, buyers, apps):
+    """Crea favoritos para los compradores"""
+    print("⭐ Creando favoritos...")
+    
+    favoritos = []
+    
+    for buyer in buyers:
+        # Cada comprador tiene entre 1 y 5 apps favoritas
+        num_favoritos = random.randint(1, min(5, len(apps)))
+        apps_favoritas = random.sample(apps, num_favoritos)
+        
+        for app in apps_favoritas:
+            favorito = Favorito(
+                usuario_id=buyer.id,
+                aplicacion_id=app.id,
+                fecha=datetime.utcnow() - timedelta(days=random.randint(1, 30))
+            )
+            db.add(favorito)
+            favoritos.append(favorito)
+    
+    db.commit()
+    print(f"✅ Creados {len(favoritos)} favoritos")
+    return favoritos
+
+def create_logs_sesiones(db, all_users):
+    """Crea logs de sesiones para usuarios"""
+    print("📋 Creando logs de sesiones...")
+    
+    logs = []
+    
+    for user in all_users:
+        # Cada usuario tiene entre 3 y 10 sesiones
+        num_sesiones = random.randint(3, 10)
+        
+        for i in range(num_sesiones):
+            # Login
+            login_date = datetime.utcnow() - timedelta(days=random.randint(1, 60), hours=random.randint(0, 23))
+            log_login = LogSesion(
+                usuario_id=user.id,
+                fecha=login_date,
+                accion="login"
+            )
+            db.add(log_login)
+            logs.append(log_login)
+            
+            # Logout (después del login)
+            logout_date = login_date + timedelta(minutes=random.randint(10, 180))
+            log_logout = LogSesion(
+                usuario_id=user.id,
+                fecha=logout_date,
+                accion="logout"
+            )
+            db.add(log_logout)
+            logs.append(log_logout)
+    
+    db.commit()
+    print(f"✅ Creados {len(logs)} logs de sesiones")
+    return logs
+
+def create_mensajes_publicos(db):
+    """Crea mensajes públicos desde el formulario de contacto"""
+    print("✉️ Creando mensajes públicos...")
+    
+    mensajes = []
+    
+    asuntos = [
+        "Consulta sobre funcionalidades",
+        "Problema técnico con mi cuenta",
+        "Sugerencia de mejora",
+        "Pregunta sobre precios",
+        "Solicitud de información",
+        "Reporte de bug",
+        "Interés en colaboración"
+    ]
+    
+    mensajes_texto = [
+        "Me gustaría saber más sobre las funcionalidades de la plataforma.",
+        "He encontrado un problema al intentar acceder a mi cuenta.",
+        "Sería genial tener una opción de exportar datos.",
+        "¿Tienen planes empresariales disponibles?",
+        "Necesito más información sobre cómo funciona el sistema de pagos.",
+        "He detectado un error en la página de apps.",
+        "Estoy interesado en integrar mi aplicación con su plataforma."
+    ]
+    
+    for i in range(10):
+        mensaje = MensajePublico(
+            nombre=f"Usuario {i+1}",
+            correo=f"usuario{i+1}@example.com",
+            asunto=random.choice(asuntos),
+            mensaje=random.choice(mensajes_texto),
+            fecha=datetime.utcnow() - timedelta(days=random.randint(1, 30))
+        )
+        db.add(mensaje)
+        mensajes.append(mensaje)
+    
+    db.commit()
+    print(f"✅ Creados {len(mensajes)} mensajes públicos")
+    return mensajes
+
+def create_notificaciones(db, vendors, buyers, apps, payments):
+    """Crea notificaciones para usuarios y desarrolladores"""
+    print("🔔 Creando notificaciones...")
+    
+    notificaciones = []
+    
+    # Notificaciones para vendedores (nueva venta)
+    for payment in payments[:10]:  # Solo para algunos payments
+        app = next((a for a in apps if a.id == payment.aplicacion_id), None)
+        if app:
+            notif = Notificacion(
+                usuario_id=app.propietario_id,
+                titulo="Nueva venta realizada",
+                mensaje=f"Tu aplicación '{app.nombre}' ha sido comprada.",
+                tipo="venta",
+                leido=random.choice([0, 1]),
+                fecha=payment.fecha_creacion + timedelta(minutes=5)
+            )
+            db.add(notif)
+            notificaciones.append(notif)
+    
+    # Notificaciones para compradores (bienvenida, recordatorio, etc.)
+    for buyer in buyers:
+        # Notificación de bienvenida
+        notif_bienvenida = Notificacion(
+            usuario_id=buyer.id,
+            titulo="Bienvenido a AppSwap",
+            mensaje="Gracias por unirte a nuestra plataforma. Explora nuestras aplicaciones.",
+            tipo="sistema",
+            leido=1,
+            fecha=datetime.utcnow() - timedelta(days=random.randint(30, 90))
+        )
+        db.add(notif_bienvenida)
+        notificaciones.append(notif_bienvenida)
+        
+        # Notificaciones aleatorias
+        if random.random() > 0.5:
+            notif = Notificacion(
+                usuario_id=buyer.id,
+                titulo="Nueva aplicación disponible",
+                mensaje="Hay nuevas aplicaciones en tu categoría favorita.",
+                tipo="recomendacion",
+                leido=random.choice([0, 1]),
+                fecha=datetime.utcnow() - timedelta(days=random.randint(1, 15))
+            )
+            db.add(notif)
+            notificaciones.append(notif)
+    
+    db.commit()
+    print(f"✅ Creadas {len(notificaciones)} notificaciones")
+    return notificaciones
+
 def print_summary(vendors, buyers, apps, payments, reviews):
     """Imprime resumen de datos generados"""
     print("\n" + "="*60)
@@ -360,6 +517,13 @@ def seed_database(dataset_size="small", clean_first=True):
         vendors, buyers = create_users(db, config)
         apps = create_apps(db, vendors, config)
         payments, reviews = create_purchases_and_reviews(db, buyers, apps, config)
+        
+        # Generar datos para nuevas tablas
+        favoritos = create_favoritos(db, buyers, apps)
+        all_users = vendors + buyers
+        logs = create_logs_sesiones(db, all_users)
+        mensajes = create_mensajes_publicos(db)
+        notificaciones = create_notificaciones(db, vendors, buyers, apps, payments)
         
         # Mostrar resumen
         print_summary(vendors, buyers, apps, payments, reviews)

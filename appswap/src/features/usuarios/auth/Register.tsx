@@ -11,7 +11,7 @@ import {
   MenuItem,
   Link as MuiLink,
 } from '@mui/material';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../../contexts/AuthContext';
 import { Link } from 'react-router-dom';
 
 export default function Register() {

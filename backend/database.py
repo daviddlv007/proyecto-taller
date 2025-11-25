@@ -94,6 +94,53 @@ class Review(Base):
     aplicacion = relationship("App", back_populates="resenas")
     autor = relationship("User", back_populates="resenas")
 
+class LogSesion(Base):
+    __tablename__ = "logs_sesiones"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"))
+    fecha = Column(DateTime, default=datetime.utcnow)
+    accion = Column(String)  # "login" o "logout"
+    
+    # Relación
+    usuario = relationship("User", backref="logs_sesiones")
+
+class Favorito(Base):
+    __tablename__ = "favoritos"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"))
+    aplicacion_id = Column(Integer, ForeignKey("aplicaciones.id"))
+    fecha = Column(DateTime, default=datetime.utcnow)
+    
+    # Relaciones
+    usuario = relationship("User", backref="favoritos")
+    aplicacion = relationship("App", backref="favoritos")
+
+class MensajePublico(Base):
+    __tablename__ = "mensajes_publicos"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    nombre = Column(String)
+    correo = Column(String)
+    asunto = Column(String)
+    mensaje = Column(String)
+    fecha = Column(DateTime, default=datetime.utcnow)
+
+class Notificacion(Base):
+    __tablename__ = "notificaciones"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"))
+    titulo = Column(String)
+    mensaje = Column(String)
+    tipo = Column(String)
+    leido = Column(Integer, default=0)  # 0 = no leído, 1 = leído (para compatibilidad SQLite)
+    fecha = Column(DateTime, default=datetime.utcnow)
+    
+    # Relación
+    usuario = relationship("User", backref="notificaciones")
+
 # Crear tablas
 Base.metadata.create_all(bind=engine)
 

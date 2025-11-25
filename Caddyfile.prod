@@ -1,0 +1,39 @@
+# Dominio principal - Frontend
+{$DOMAIN} {
+    reverse_proxy frontend:80
+    
+    # Headers de seguridad
+    header {
+        Strict-Transport-Security "max-age=31536000;"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+    }
+    
+    # Logs
+    log {
+        output file /data/access.log
+    }
+}
+
+# API Subdomain - Backend
+api.{$DOMAIN} {
+    # Permitir que FastAPI maneje CORS
+    reverse_proxy backend:8000 {
+        # No intercept preflight OPTIONS
+        transport http {
+            read_timeout 30s
+            write_timeout 30s
+        }
+    }
+    
+    # Headers de seguridad (sin headers CORS aquí - los maneja FastAPI)
+    header {
+        Strict-Transport-Security "max-age=31536000;"
+        X-Content-Type-Options "nosniff"
+    }
+    
+    # Logs
+    log {
+        output file /data/api-access.log
+    }
+}

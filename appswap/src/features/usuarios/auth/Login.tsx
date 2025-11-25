@@ -14,9 +14,9 @@ import {
   Divider,
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../../contexts/AuthContext';
 import { Link } from 'react-router-dom';
-import { API_BASE_URL } from '../../config/api';
+import { API_BASE_URL } from '../../../config/api';
 
 export default function Login() {
   const { login } = useAuth();

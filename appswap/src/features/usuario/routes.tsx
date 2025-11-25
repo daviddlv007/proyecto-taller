@@ -1,14 +1,16 @@
 import type { RouteObject } from 'react-router-dom';
 import LayoutUsuario from '../../components/LayoutUsuario';
-import Home from './Home';
-import Apps from './Apps';
-import Purchases from './Purchases';
-import Guide from './Guide';
-import PaymentSuccess from './PaymentSuccess';
-import PaymentCancel from './PaymentCancel';
+import Home from '../ventas/HomeUsuario';
+import Apps from '../aplicaciones/Apps';
+import Purchases from '../ventas/Purchases';
+import Favorites from '../aplicaciones/Favorites';
+import Guide from '../soporte/GuideUsuario';
+import PaymentSuccess from '../ventas/PaymentSuccess';
+import PaymentCancel from '../ventas/PaymentCancel';
 import HomeIcon from '@mui/icons-material/Home';
 import AppsIcon from '@mui/icons-material/Apps';
 import ShoppingBagIcon from '@mui/icons-material/ShoppingBag';
+import FavoriteIcon from '@mui/icons-material/Favorite';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
 
 export const usuarioRoutes: RouteObject[] = [
@@ -30,6 +32,11 @@ export const usuarioRoutes: RouteObject[] = [
         path: 'purchases',
         element: <Purchases />,
         handle: { label: 'Mis Compras & Reviews', icon: <ShoppingBagIcon />, sidebar: true },
+      },
+      {
+        path: 'favorites',
+        element: <Favorites />,
+        handle: { label: 'Favoritos', icon: <FavoriteIcon />, sidebar: true },
       },
       {
         path: 'guide',

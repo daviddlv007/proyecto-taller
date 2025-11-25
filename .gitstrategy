@@ -1,0 +1,12 @@
+# Estrategia de Git para múltiples entornos
+
+## Branch main: Código compartido
+- docker-compose.yml (desarrollo)
+- .env.example (template)
+- Caddyfile (desarrollo)
+
+## Archivos locales (no commitear):
+- .env (desarrollo)
+- docker-compose.prod.yml (producción)
+- Caddyfile.prod (producción)
+- .env.prod (producción)

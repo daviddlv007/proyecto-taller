@@ -133,39 +133,42 @@ def get_vendor_apps(current_user: User = Depends(get_current_user), db: Session 
 
 @router.put("/apps/{app_id}", response_model=AppResponse)
 def update_app(app_id: int, app_data: AppUpdateDTO, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    app = db.query(App).filter(App.id == app_id, App.owner_id == current_user.id).first()
+    app = db.query(App).filter(App.id == app_id, App.propietario_id == current_user.id).first()
     if not app:
         raise HTTPException(status_code=404, detail="App no encontrada")
     
-    app.name = app_data.name
-    app.description = app_data.description
-    app.app_url = app_data.app_url
-    app.cover_image = app_data.cover_image
-    if app_data.price is not None:
-        app.price = app_data.price
-    if app_data.demo_url is not None:
-        app.demo_url = app_data.demo_url
-    if app_data.credentials_template is not None:
-        app.credentials_template = app_data.credentials_template
+    app.nombre = app_data.nombre
+    app.descripcion = app_data.descripcion
+    app.url_aplicacion = app_data.url_aplicacion
+    app.imagen_portada = app_data.imagen_portada
+    if app_data.precio is not None:
+        app.precio = app_data.precio
+    if app_data.url_video is not None:
+        app.url_video = app_data.url_video
+    if app_data.plantilla_credenciales is not None:
+        app.plantilla_credenciales = app_data.plantilla_credenciales
     
     db.commit()
     db.refresh(app)
     
+    # Obtener la categoría
+    categoria_nombre = app.categoria_obj.nombre if app.categoria_obj else "Sin categoría"
+    
     return AppResponse(
         id=app.id,
-        name=app.name,
-        description=app.description,
-        category=app.category,
-        app_url=app.app_url,
-        owner_id=app.owner_id,
-        cover_image=app.cover_image,
-        price=app.price,
-        demo_url=app.demo_url
+        nombre=app.nombre,
+        descripcion=app.descripcion,
+        categoria=categoria_nombre,
+        url_aplicacion=app.url_aplicacion,
+        propietario_id=app.propietario_id,
+        imagen_portada=app.imagen_portada,
+        precio=app.precio,
+        url_video=app.url_video
     )
 
 @router.delete("/apps/{app_id}")
 def delete_app(app_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    app = db.query(App).filter(App.id == app_id, App.owner_id == current_user.id).first()
+    app = db.query(App).filter(App.id == app_id, App.propietario_id == current_user.id).first()
     if not app:
         raise HTTPException(status_code=404, detail="App no encontrada")
     
@@ -176,23 +179,26 @@ def delete_app(app_id: int, current_user: User = Depends(get_current_user), db: 
 
 @router.get("/apps/{app_id}/stats", response_model=StatsResponse)
 def get_app_stats(app_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    app = db.query(App).filter(App.id == app_id, App.owner_id == current_user.id).first()
+    app = db.query(App).filter(App.id == app_id, App.propietario_id == current_user.id).first()
     if not app:
         raise HTTPException(status_code=404, detail="App no encontrada")
     
     # Calcular estadísticas
-    reviews_count = db.query(Review).filter(Review.app_id == app_id).count()
-    avg_rating = db.query(func.avg(Review.rating)).filter(Review.app_id == app_id).scalar() or 0
+    reviews_count = db.query(Review).filter(Review.aplicacion_id == app_id).count()
+    avg_rating = db.query(func.avg(Review.calificacion)).filter(Review.aplicacion_id == app_id).scalar() or 0
     confirmed_payments = db.query(Payment).filter(
-        Payment.app_id == app_id, 
-        Payment.status == "confirmed"
+        Payment.aplicacion_id == app_id, 
+        Payment.estado == "confirmado"
     ).count()
     
+    # Calcular ingresos reales basados en el precio de la app
+    total_pagado = confirmed_payments * app.precio
+    
     return StatsResponse(
-        downloads=confirmed_payments,  # Asumimos downloads = pagos confirmados
-        reviews=reviews_count,
-        average_rating=float(avg_rating),
-        payments_received=float(confirmed_payments * 100)  # $100 por app
+        descargas=confirmed_payments,
+        resenas=reviews_count,
+        calificacion_promedio=float(avg_rating),
+        pagos_recibidos=float(total_pagado)
     )
 
 @router.get("/apps/{app_id}/reviews", response_model=List[ReviewResponse])

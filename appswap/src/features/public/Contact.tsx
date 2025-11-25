@@ -1,42 +1,64 @@
 import React, { useState } from 'react';
-import { Typography, Button, Box, Card, CardContent, Container, TextField } from '@mui/material';
+import { Typography, Button, Box, Card, CardContent, Container, TextField, CircularProgress } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
 import { toast } from 'react-toastify';
+import { API_BASE_URL } from '../../config/api';
 
 const Contact: React.FC = () => {
   const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    subject: '',
-    message: '',
+    nombre: '',
+    correo: '',
+    asunto: '',
+    mensaje: '',
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData({
       ...formData,
-      [e.target.nombre]: e.target.value,
+      [e.target.name]: e.target.value,
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     // Validación básica
-    if (!formData.nombre || !formData.email || !formData.subject || !formData.message) {
+    if (!formData.nombre || !formData.correo || !formData.asunto || !formData.mensaje) {
       toast.error('Por favor completa todos los campos');
       return;
     }
 
-    // Por ahora solo mostramos un mensaje de éxito
-    toast.success('Mensaje enviado correctamente. Te contactaremos pronto.');
+    setIsSubmitting(true);
 
-    // Limpiar formulario
-    setFormData({
-      name: '',
-      email: '',
-      subject: '',
-      message: '',
-    });
+    try {
+      const response = await fetch(`${API_BASE_URL}/public/contacto`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      });
+
+      if (!response.ok) {
+        throw new Error('Error al enviar el mensaje');
+      }
+
+      toast.success('Mensaje enviado correctamente. Te contactaremos pronto.');
+
+      // Limpiar formulario
+      setFormData({
+        nombre: '',
+        correo: '',
+        asunto: '',
+        mensaje: '',
+      });
+    } catch (error) {
+      toast.error('Error al enviar el mensaje. Por favor intenta de nuevo.');
+      console.error('Error:', error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -57,7 +79,7 @@ const Contact: React.FC = () => {
               <TextField
                 fullWidth
                 label="Nombre"
-                name="name"
+                name="nombre"
                 value={formData.nombre}
                 onChange={handleChange}
                 required
@@ -66,9 +88,9 @@ const Contact: React.FC = () => {
               <TextField
                 fullWidth
                 label="Correo Electrónico"
-                name="email"
+                name="correo"
                 type="email"
-                value={formData.email}
+                value={formData.correo}
                 onChange={handleChange}
                 required
               />
@@ -76,8 +98,8 @@ const Contact: React.FC = () => {
               <TextField
                 fullWidth
                 label="Asunto"
-                name="subject"
-                value={formData.subject}
+                name="asunto"
+                value={formData.asunto}
                 onChange={handleChange}
                 required
               />
@@ -85,10 +107,10 @@ const Contact: React.FC = () => {
               <TextField
                 fullWidth
                 label="Mensaje"
-                name="message"
+                name="mensaje"
                 multiline
                 rows={6}
-                value={formData.message}
+                value={formData.mensaje}
                 onChange={handleChange}
                 required
               />
@@ -97,10 +119,11 @@ const Contact: React.FC = () => {
                 type="submit"
                 variant="contained"
                 size="large"
-                startIcon={<SendIcon />}
+                startIcon={isSubmitting ? <CircularProgress size={20} color="inherit" /> : <SendIcon />}
+                disabled={isSubmitting}
                 sx={{ alignSelf: 'flex-start' }}
               >
-                Enviar Mensaje
+                {isSubmitting ? 'Enviando...' : 'Enviar Mensaje'}
               </Button>
             </Box>
           </form>

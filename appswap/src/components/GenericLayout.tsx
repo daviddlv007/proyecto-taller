@@ -20,6 +20,7 @@ import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import Brightness4Icon from '@mui/icons-material/Brightness4';
 import { useAuth } from '../contexts/AuthContext';
 import { useThemeContext } from '../theme/ThemeProvider';
+import Notifications from './Notifications';
 
 // Nuevo tipo de ruta compatible con handle
 interface RouteConfig {
@@ -93,6 +94,7 @@ export default function GenericLayout({ routes, basePath }: GenericLayoutProps) 
               <Typography variant="body2" sx={{ mr: 1 }}>
                 {user.nombre}
               </Typography>
+              <Notifications userRole={basePath.includes('desarrollador') ? 'desarrollador' : 'usuario'} />
               <Tooltip title={`Cambiar a ${mode === 'light' ? 'modo oscuro' : 'modo claro'}`}>
                 <IconButton color="inherit" onClick={toggleTheme}>
                   <Brightness4Icon />
